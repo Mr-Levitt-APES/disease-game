@@ -1,0 +1,2081 @@
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vector Alert — AP Environmental Science</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0a0e1a;
+  --panel: #131929;
+  --card: #1a2744;
+  --accent: #00d4ff;
+  --success: #00ff88;
+  --warning: #ffd700;
+  --danger: #ff4757;
+  --text: #e8f0fe;
+  --muted: #8899aa;
+  --border: #2a3a5c;
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ===== SCREENS ===== */
+.screen { display: none; flex-direction: column; height: 100vh; overflow: hidden; }
+.screen.active { display: flex; }
+
+/* ===== START SCREEN ===== */
+#start-screen {
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at 50% 30%, #0d1f3c 0%, var(--bg) 70%);
+}
+
+.start-inner { text-align: center; max-width: 700px; padding: 2rem; }
+
+.game-logo {
+  font-size: 3.5rem;
+  font-weight: 900;
+  letter-spacing: -2px;
+  background: linear-gradient(135deg, var(--accent), var(--success));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 0.5rem;
+}
+
+.game-subtitle {
+  color: var(--muted);
+  font-size: 1.1rem;
+  margin-bottom: 0.5rem;
+}
+
+.game-tagline {
+  color: var(--text);
+  font-size: 1rem;
+  margin-bottom: 2.5rem;
+  line-height: 1.6;
+  opacity: 0.8;
+}
+
+.vector-choice-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-bottom: 1rem;
+}
+
+.vector-cards {
+  display: flex;
+  gap: 1.5rem;
+  justify-content: center;
+  margin-bottom: 2rem;
+}
+
+.vector-card {
+  background: var(--card);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  padding: 1.5rem 2rem;
+  cursor: pointer;
+  transition: all 0.25s;
+  min-width: 200px;
+  text-align: center;
+}
+
+.vector-card:hover { border-color: var(--accent); transform: translateY(-3px); box-shadow: 0 8px 30px rgba(0,212,255,0.2); }
+.vector-card.selected { border-color: var(--accent); background: #0d2040; }
+
+.vector-icon { font-size: 3rem; margin-bottom: 0.5rem; }
+.vector-name { font-weight: 700; font-size: 1.1rem; margin-bottom: 0.25rem; }
+.vector-disease { color: var(--accent); font-size: 0.85rem; }
+
+.btn {
+  display: inline-block;
+  padding: 0.75rem 2rem;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 600;
+  font-family: inherit;
+  transition: all 0.2s;
+  text-decoration: none;
+}
+.btn-primary { background: var(--accent); color: #000; }
+.btn-primary:hover:not(:disabled) { background: #00b8d9; transform: translateY(-1px); }
+.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+.btn-secondary:hover { border-color: var(--accent); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { background: #e0273a; }
+
+/* ===== MODAL ===== */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.75);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 9999;
+}
+.modal-overlay.hidden { display: none; }
+
+.modal-box {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 2rem;
+  max-width: 560px;
+  width: 90%;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.modal-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-bottom: 1.5rem;
+  color: var(--accent);
+}
+
+.spec-table { width: 100%; border-collapse: collapse; margin-bottom: 1.5rem; }
+.spec-table th, .spec-table td { padding: 0.5rem 0.75rem; text-align: left; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+.spec-table th { color: var(--muted); font-weight: 600; }
+.spec-table td { color: var(--text); }
+
+.briefing-note {
+  background: #1a2744;
+  border-left: 3px solid var(--warning);
+  padding: 0.75rem 1rem;
+  border-radius: 0 8px 8px 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+  margin-bottom: 1.5rem;
+  line-height: 1.5;
+}
+
+/* ===== EXPLORE SCREEN ===== */
+#explore-screen { overflow: hidden; }
+
+.top-bar {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.phase-indicator {
+  font-weight: 700;
+  color: var(--accent);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.scenario-group { display: flex; gap: 0.25rem; align-items: center; }
+.scenario-label { color: var(--muted); font-size: 0.8rem; margin-right: 0.25rem; }
+
+.scenario-btn {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-family: inherit;
+  transition: all 0.2s;
+}
+.scenario-btn.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+.scenario-btn:hover:not(.active) { border-color: var(--accent); color: var(--text); }
+
+.visited-counter {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.visited-counter span { color: var(--accent); font-weight: 700; }
+
+.explore-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  min-height: 0;
+}
+
+#explore-map {
+  width: 58%;
+  flex-shrink: 0;
+}
+
+.info-panel {
+  width: 42%;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+.city-header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.city-name-big { font-size: 1.4rem; font-weight: 700; }
+.city-country { color: var(--muted); font-size: 0.9rem; }
+
+.city-pop-label { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.75rem; }
+.city-pop-label strong { color: var(--text); }
+
+.chart-container {
+  height: 350px;
+  background: #0a0e1a;
+  border-radius: 8px;
+  padding: 0.5rem;
+  margin-bottom: 0.5rem;
+  position: relative;
+}
+
+.chart-legend-simple {
+  font-size: 0.73rem;
+  color: var(--muted);
+  margin-bottom: 0.4rem;
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.chart-legend-simple span { display: flex; align-items: center; gap: 0.3rem; }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+.precip-note {
+  font-size: 0.73rem;
+  color: var(--warning);
+  margin-bottom: 0.75rem;
+  line-height: 1.4;
+}
+
+.vector-ref-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.6rem 0.85rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.vector-ref-card strong { color: var(--text); }
+
+.no-city-msg {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--muted);
+  text-align: center;
+  gap: 0.5rem;
+}
+.no-city-msg .icon { font-size: 3rem; }
+
+.explore-footer {
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  padding: 0.6rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.footer-summary { font-size: 0.85rem; color: var(--muted); }
+
+/* ===== ALLOCATE SCREEN ===== */
+#allocate-screen { overflow: hidden; }
+
+.allocate-top {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  padding: 0.75rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.resource-tracker {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.resource-tracker .used { color: var(--accent); }
+.resource-tracker .total { color: var(--muted); }
+
+.resource-bar-wrap {
+  flex: 1;
+  height: 8px;
+  background: var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+  max-width: 200px;
+}
+
+.resource-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--success));
+  border-radius: 4px;
+  transition: width 0.3s;
+}
+
+.allocate-footer {
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  padding: 0.75rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.allocation-hint { font-size: 0.82rem; color: var(--muted); }
+
+/* Accordion city list */
+.alloc-city-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.5rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.alloc-city-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+.alloc-city-card.expanded { border-color: var(--accent); }
+
+.alloc-city-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.85rem;
+  cursor: pointer;
+  user-select: none;
+}
+.alloc-city-header:hover { background: rgba(0, 212, 255, 0.05); }
+
+.alloc-city-name { font-weight: 700; font-size: 0.95rem; min-width: 100px; }
+.alloc-city-pop { font-size: 0.8rem; color: var(--muted); min-width: 90px; }
+
+.mini-month-strip {
+  display: flex;
+  gap: 2px;
+  flex: 1;
+}
+.mini-month-cell {
+  width: 8px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--border);
+  transition: background 0.15s;
+}
+.mini-month-cell.has-resource { background: var(--accent); }
+
+.alloc-city-total {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--accent);
+  min-width: 40px;
+  text-align: right;
+}
+
+.alloc-expand-icon {
+  color: var(--muted);
+  font-size: 0.8rem;
+  transition: transform 0.2s;
+}
+.alloc-city-card.expanded .alloc-expand-icon { transform: rotate(180deg); }
+
+.alloc-month-grid {
+  display: none;
+  padding: 0 0.85rem 0.85rem;
+}
+.alloc-city-card.expanded .alloc-month-grid { display: block; }
+
+.month-row-labels {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.month-label-cell {
+  text-align: center;
+  font-size: 0.7rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.month-row {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 4px;
+}
+
+.month-alloc-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  cursor: pointer;
+  transition: all 0.15s;
+  min-height: 48px;
+  user-select: none;
+  padding: 2px;
+}
+.month-alloc-cell:hover { border-color: var(--accent); }
+
+.cell-val {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--accent);
+  line-height: 1;
+}
+
+.cell-btns {
+  display: flex;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.cell-btn {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.7rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-family: inherit;
+}
+.cell-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Formula panel */
+.formula-panel {
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  padding: 1rem 1.5rem;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--muted);
+  max-height: 220px;
+  overflow-y: auto;
+}
+.formula-panel.hidden { display: none; }
+.formula-panel code {
+  background: rgba(0,212,255,0.1);
+  padding: 1px 4px;
+  border-radius: 3px;
+  color: var(--accent);
+  font-size: 0.8rem;
+}
+
+/* ===== RESULTS SCREEN ===== */
+#results-screen { overflow-y: auto; }
+
+#results-map {
+  height: 35vh;
+  min-height: 220px;
+  flex-shrink: 0;
+}
+
+.score-banner {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  padding: 1rem 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  flex-wrap: wrap;
+}
+
+.score-main { font-size: 1.5rem; font-weight: 700; }
+.score-main .score-val { color: var(--success); }
+.score-pct { font-size: 2rem; font-weight: 900; color: var(--accent); }
+.score-label { font-size: 0.8rem; color: var(--muted); margin-top: -0.25rem; }
+
+.debrief-section { padding: 1rem 1.5rem; }
+.debrief-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.75rem; }
+
+/* Heatmap */
+.heatmap-wrap { overflow-x: auto; margin-bottom: 0.75rem; }
+
+.heatmap-table {
+  border-collapse: collapse;
+  font-size: 0.72rem;
+  width: 100%;
+}
+
+.heatmap-table th {
+  padding: 4px 6px;
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+  background: var(--card);
+}
+
+.heatmap-table td {
+  padding: 4px;
+  text-align: center;
+  min-width: 38px;
+  height: 32px;
+  font-weight: 600;
+  font-size: 0.7rem;
+  border: 1px solid rgba(255,255,255,0.05);
+}
+
+.heatmap-table td.hm-green  { background: rgba(0,255,136,0.2);  color: var(--success); }
+.heatmap-table td.hm-red    { background: rgba(255,71,87,0.25); color: var(--danger);  }
+.heatmap-table td.hm-yellow { background: rgba(255,215,0,0.2);  color: var(--warning); }
+.heatmap-table td.hm-gray   { background: rgba(255,255,255,0.03); color: var(--border); }
+
+.heatmap-table .city-label-cell {
+  text-align: left;
+  padding-left: 8px;
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--text);
+  font-size: 0.78rem;
+}
+
+.heatmap-legend {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-top: 0.5rem;
+}
+
+.heatmap-key { display: flex; align-items: center; gap: 4px; }
+.heatmap-key::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+.green-key::before  { background: rgba(0,255,136,0.4); }
+.red-key::before    { background: rgba(255,71,87,0.4); }
+.yellow-key::before { background: rgba(255,215,0,0.4); }
+.gray-key::before   { background: rgba(255,255,255,0.08); }
+
+/* Debrief table */
+.debrief-table-wrap { overflow-x: auto; }
+
+.debrief-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.debrief-table th {
+  background: var(--card);
+  padding: 0.6rem 0.75rem;
+  text-align: left;
+  color: var(--muted);
+  font-weight: 600;
+  border-bottom: 2px solid var(--border);
+  white-space: nowrap;
+}
+
+.debrief-table td {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.explanation-cell {
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.45;
+  max-width: 320px;
+}
+
+.outcome-saved { color: var(--success); font-weight: 600; }
+.outcome-lost { color: var(--danger); font-weight: 600; }
+
+.results-footer {
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+/* ===== ROUND LABEL ===== */
+.round-sim-label {
+  border: 1px dashed var(--accent);
+  border-radius: 6px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.8rem;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.round-sim-label strong { color: var(--warning); }
+
+/* ===== COMPARISON SCREEN ===== */
+#comparison-screen { overflow-y: auto; padding: 1.5rem; }
+
+.comparison-header { text-align: center; margin-bottom: 1.5rem; }
+.comparison-title {
+  font-size: 1.8rem;
+  font-weight: 900;
+  background: linear-gradient(135deg, var(--accent), var(--danger));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 0.5rem;
+}
+.comparison-subtitle { color: var(--muted); font-size: 1rem; }
+
+.comparison-stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.comparison-stat-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem;
+  text-align: center;
+}
+.comp-stat-label { font-size: 0.78rem; color: var(--muted); margin-bottom: 0.5rem; }
+.comp-stat-row { display: flex; justify-content: center; gap: 1.5rem; margin-bottom: 0.35rem; }
+.comp-stat-val { font-size: 0.85rem; }
+.comp-stat-val span { font-weight: 700; color: var(--text); }
+.comp-stat-delta { font-size: 1.1rem; font-weight: 900; margin-top: 0.25rem; }
+.comp-delta-bad { color: var(--danger); }
+.comp-delta-good { color: var(--success); }
+
+.comparison-section { margin-bottom: 1.5rem; }
+.comparison-section-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.75rem; color: var(--text); }
+
+.comparison-narrative {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--danger);
+  border-radius: 0 10px 10px 0;
+  padding: 1.25rem;
+  font-size: 0.9rem;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.comparison-narrative strong { color: var(--text); }
+.comparison-narrative .stat-highlight { color: var(--danger); font-weight: 700; }
+.comparison-narrative .stat-good { color: var(--success); font-weight: 700; }
+
+.comparison-footer { text-align: center; padding: 1rem 0; }
+
+@media (max-width: 768px) {
+  .comparison-stats-row { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* Leaflet dark fix */
+.leaflet-container { background: #0a0e1a !important; }
+</style>
+</head>
+<body>
+
+<!-- ===== START SCREEN ===== -->
+<div id="start-screen" class="screen active">
+  <div class="start-inner">
+    <div class="game-logo">VECTOR ALERT</div>
+    <div class="game-subtitle">AP Environmental Science — Disease Ecology Simulation</div>
+    <p class="game-tagline">
+      A warming planet is expanding the range of disease vectors. You are a WHO epidemiologist.<br>
+      Analyze climate data, predict outbreaks, and allocate medical resources to save lives.
+    </p>
+    <div class="vector-choice-label">Choose your vector:</div>
+    <div class="vector-cards">
+      <div class="vector-card" id="card-dengue" onclick="selectVector('dengue')">
+        <div class="vector-icon">🦟</div>
+        <div class="vector-name">Aedes aegypti</div>
+        <div class="vector-disease">Dengue Fever</div>
+      </div>
+      <div class="vector-card" id="card-lyme" onclick="selectVector('lyme')">
+        <div class="vector-icon">🕷</div>
+        <div class="vector-name">Ixodes scapularis</div>
+        <div class="vector-disease">Lyme Disease</div>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="start-btn" disabled onclick="showBriefing()">
+      Begin Mission
+    </button>
+  </div>
+</div>
+
+<!-- ===== BRIEFING MODAL ===== -->
+<div class="modal-overlay hidden" id="briefing-modal">
+  <div class="modal-box">
+    <div class="modal-title" id="briefing-title">Mission Briefing</div>
+    <div id="briefing-content"></div>
+    <button class="btn btn-primary" style="width:100%" onclick="startExplore()">Begin Investigation</button>
+  </div>
+</div>
+
+<!-- ===== ROUND 2 INTERSTITIAL MODAL ===== -->
+<div class="modal-overlay hidden" id="round2-interstitial">
+  <div class="modal-box">
+    <div class="modal-title">🌡 Climate Has Changed</div>
+    <p style="margin-bottom:1rem;color:var(--muted);font-size:0.9rem;line-height:1.7">
+      In Round 1, you responded to disease outbreaks under <strong style="color:var(--text)">current baseline temperatures</strong>.
+      Now the planet has warmed by <strong style="color:var(--danger)">+4°C</strong>.
+    </p>
+    <p style="margin-bottom:1.5rem;color:var(--muted);font-size:0.9rem;line-height:1.7">
+      You still have the same <strong style="color:var(--accent)">30 medical resource units</strong>.
+      Can you cover the expanded disease range?
+    </p>
+    <div class="briefing-note" style="border-color:var(--danger)">
+      <strong>Key question:</strong> How does warming change where and when the vector is active?
+      Revisit all 12 cities to see the new climate data before allocating resources.
+    </div>
+    <button class="btn btn-danger" style="width:100%" onclick="startRound2()">
+      Begin Round 2: +4°C Warming
+    </button>
+  </div>
+</div>
+
+<!-- ===== EXPLORE SCREEN ===== -->
+<div id="explore-screen" class="screen">
+  <div class="top-bar">
+    <div class="phase-indicator">Phase 1: Investigate</div>
+    <div class="round-sim-label" id="explore-round-label"></div>
+    <div class="scenario-group">
+      <span class="scenario-label">Scenario:</span>
+      <button class="scenario-btn active" data-scenario="baseline" onclick="setScenario('baseline')">Baseline</button>
+      <button class="scenario-btn" data-scenario="+1.5" onclick="setScenario('+1.5')">+1.5°C</button>
+      <button class="scenario-btn" data-scenario="+4" onclick="setScenario('+4')">+4°C</button>
+    </div>
+    <div class="visited-counter">Cities explored: <span id="visited-count">0</span>/12</div>
+  </div>
+
+  <div class="explore-body">
+    <div id="explore-map"></div>
+    <div class="info-panel" id="info-panel">
+      <div class="no-city-msg" id="no-city-msg">
+        <div class="icon">🗺</div>
+        <div style="font-size:1rem;font-weight:600;color:var(--text)">Click a city on the map</div>
+        <div style="font-size:0.85rem">to view its climatogram</div>
+      </div>
+      <div id="city-detail" style="display:none; flex-direction:column; gap:0; flex:1;">
+        <div class="city-header">
+          <div class="city-name-big" id="detail-city-name"></div>
+          <div class="city-country" id="detail-city-country"></div>
+        </div>
+        <div class="city-pop-label">Population: <strong id="detail-city-pop"></strong></div>
+        <div class="chart-legend-simple">
+          <span><span class="legend-dot" style="background:#ff6b6b"></span>Temperature (°C, left axis)</span>
+          <span><span class="legend-dot" style="background:rgba(0,180,255,0.7);border-radius:2px"></span>Precipitation (mm, right axis)</span>
+        </div>
+        <div class="chart-container">
+          <canvas id="climatogram-canvas"></canvas>
+        </div>
+        <div class="precip-note">Note: Precipitation changes under warming are simplified. IPCC AR6 projects wetter tropics, drier subtropics.</div>
+        <div class="vector-ref-card" id="vector-ref-card"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="explore-footer">
+    <div class="footer-summary" id="footer-summary">Explore all 12 cities to unlock resource allocation.</div>
+    <button class="btn btn-primary" id="proceed-allocate-btn" disabled onclick="showAllocate()">Allocate Resources</button>
+  </div>
+</div>
+
+<!-- ===== ALLOCATE SCREEN ===== -->
+<div id="allocate-screen" class="screen">
+  <div class="allocate-top">
+    <button class="btn btn-secondary" onclick="goBack()">Back</button>
+    <div class="round-sim-label" id="allocate-round-label"></div>
+    <div class="resource-tracker">
+      Resources: <span class="used" id="resources-used">0</span><span class="total">/30</span>
+    </div>
+    <div class="resource-bar-wrap">
+      <div class="resource-bar-fill" id="resource-bar" style="width:0%"></div>
+    </div>
+    <span style="font-size:0.8rem;color:var(--muted)">30 units total — allocate by month</span>
+    <button class="btn btn-secondary" style="margin-left:auto;font-size:0.8rem;padding:0.4rem 0.75rem" onclick="toggleFormula()">Show Scoring Formula</button>
+  </div>
+
+  <div class="formula-panel hidden" id="formula-panel"></div>
+
+  <div class="alloc-city-list" id="alloc-city-list"></div>
+
+  <div class="allocate-footer">
+    <div class="allocation-hint" id="allocation-hint">Click months to allocate resources where you think the vector is active.</div>
+    <button class="btn btn-danger" id="run-sim-btn" onclick="runSimulation()">Run Outbreak Simulation</button>
+  </div>
+</div>
+
+<!-- ===== RESULTS SCREEN ===== -->
+<div id="results-screen" class="screen">
+  <div id="results-map"></div>
+  <div class="score-banner">
+    <div id="results-round-label" style="font-size:0.9rem;font-weight:700;color:var(--accent);width:100%;margin-bottom:0.25rem"></div>
+    <div>
+      <div class="score-main">Lives Saved: <span class="score-val" id="lives-saved-val">—</span> / <span id="lives-max-val">—</span></div>
+    </div>
+    <div>
+      <div class="score-pct" id="score-pct">—%</div>
+      <div class="score-label">Effectiveness Score</div>
+    </div>
+    <div id="score-grade" style="font-size:1.2rem;font-weight:700;"></div>
+    <div id="waste-summary" style="font-size:0.85rem;color:var(--warning)"></div>
+  </div>
+
+  <div class="debrief-section">
+    <div class="debrief-title">Monthly Outcome Heatmap</div>
+    <div class="heatmap-wrap" id="heatmap-wrap"></div>
+    <div class="heatmap-legend">
+      <span class="heatmap-key green-key">Resource in active month (effective)</span>
+      <span class="heatmap-key red-key">Active month, no resource (missed)</span>
+      <span class="heatmap-key yellow-key">Resource in inactive month (wasted)</span>
+      <span class="heatmap-key gray-key">Inactive, no resource (correct)</span>
+    </div>
+  </div>
+
+  <div class="debrief-section">
+    <div class="debrief-title">City Debrief</div>
+    <div class="debrief-table-wrap">
+      <table class="debrief-table" id="debrief-table">
+        <thead>
+          <tr>
+            <th>City</th>
+            <th>Population</th>
+            <th>Active Months</th>
+            <th>Total Deaths</th>
+            <th>Saved</th>
+            <th>Wasted</th>
+            <th>Scientific Context</th>
+          </tr>
+        </thead>
+        <tbody id="debrief-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="results-footer" id="results-footer-wrap"></div>
+</div>
+
+<!-- ===== COMPARISON SCREEN ===== -->
+<div id="comparison-screen" class="screen">
+  <div class="comparison-header">
+    <div class="comparison-title">Climate Comparison</div>
+    <div class="comparison-subtitle">How warming expanded the disease threat</div>
+  </div>
+  <div id="comparison-stats-area"></div>
+  <div class="comparison-section">
+    <div class="comparison-section-title">Round 1: Baseline — Monthly Outcome Heatmap</div>
+    <div class="heatmap-wrap" id="comparison-heatmap-r1"></div>
+    <div class="heatmap-legend" style="margin-bottom:1.5rem">
+      <span class="heatmap-key green-key">Effective</span>
+      <span class="heatmap-key red-key">Missed</span>
+      <span class="heatmap-key yellow-key">Wasted</span>
+      <span class="heatmap-key gray-key">Correct skip</span>
+    </div>
+  </div>
+  <div class="comparison-section">
+    <div class="comparison-section-title">Round 2: +4°C Warming — Monthly Outcome Heatmap</div>
+    <div class="heatmap-wrap" id="comparison-heatmap-r2"></div>
+    <div class="heatmap-legend" style="margin-bottom:1.5rem">
+      <span class="heatmap-key green-key">Effective</span>
+      <span class="heatmap-key red-key">Missed</span>
+      <span class="heatmap-key yellow-key">Wasted</span>
+      <span class="heatmap-key gray-key">Correct skip</span>
+    </div>
+  </div>
+  <div class="comparison-section">
+    <div class="comparison-section-title">Per-City Comparison</div>
+    <div class="debrief-table-wrap" id="comparison-city-table-wrap"></div>
+  </div>
+  <div id="comparison-narrative-area"></div>
+  <div class="comparison-footer">
+    <button class="btn btn-primary" onclick="playAgain()">Play Again</button>
+  </div>
+</div>
+
+<script>
+// =====================================================================
+// DATA
+// =====================================================================
+
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const TOTAL_RESOURCES = 30;
+
+const CITIES = [
+  {
+    id: 'miami', name: 'Miami', country: 'USA', lat: 25.77, lng: -80.19,
+    population: 470000, precipType: 'tropical',
+    baseline: {
+      temp:   [20.1, 20.9, 22.8, 24.8, 27.1, 29.0, 30.1, 30.2, 29.0, 26.7, 23.4, 20.8],
+      precip: [51,   53,   64,   79,   152,  244,  185,  211,  234,  147,  71,   49  ]
+    }
+  },
+  {
+    id: 'newYork', name: 'New York', country: 'USA', lat: 40.71, lng: -74.01,
+    population: 8300000, precipType: 'midlat',
+    baseline: {
+      temp:   [0.8,  2.1,  6.7,  12.5, 18.0, 23.1, 25.8, 25.1, 20.6, 14.4, 8.4,  2.6 ],
+      precip: [94,   81,   91,   91,   107,  112,  116,  109,  101,  99,   91,   97  ]
+    }
+  },
+  {
+    id: 'toronto', name: 'Toronto', country: 'Canada', lat: 43.65, lng: -79.38,
+    population: 2900000, precipType: 'midlat',
+    baseline: {
+      temp:   [-5.4, -4.9, 0.2,  7.2,  13.5, 18.8, 22.0, 21.3, 16.3, 9.9,  3.5,  -2.5],
+      precip: [52,   46,   52,   69,   76,   76,   73,   79,   76,   67,   69,   57  ]
+    }
+  },
+  {
+    id: 'london', name: 'London', country: 'UK', lat: 51.51, lng: -0.13,
+    population: 8900000, precipType: 'midlat',
+    baseline: {
+      temp:   [5.2,  5.3,  7.6,  10.3, 13.7, 16.6, 18.7, 18.4, 15.5, 11.8, 8.0,  5.6 ],
+      precip: [55,   40,   40,   43,   49,   45,   44,   49,   49,   68,   59,   55  ]
+    }
+  },
+  {
+    id: 'madrid', name: 'Madrid', country: 'Spain', lat: 40.42, lng: -3.70,
+    population: 3200000, precipType: 'mediterranean',
+    baseline: {
+      temp:   [6.3,  7.9,  11.1, 13.0, 16.8, 21.7, 25.2, 24.8, 20.3, 14.9, 10.0, 6.7 ],
+      precip: [39,   34,   26,   48,   47,   27,   11,   10,   26,   53,   47,   43  ]
+    }
+  },
+  {
+    id: 'oslo', name: 'Oslo', country: 'Norway', lat: 59.91, lng: 10.75,
+    population: 690000, precipType: 'midlat',
+    baseline: {
+      temp:   [-3.0, -3.3, 1.0,  7.0,  13.0, 17.0, 19.5, 18.6, 13.5, 7.5,  1.5,  -1.5],
+      precip: [49,   36,   47,   41,   53,   65,   81,   89,   90,   84,   73,   55  ]
+    }
+  },
+  {
+    id: 'lagos', name: 'Lagos', country: 'Nigeria', lat: 6.52, lng: 3.38,
+    population: 15000000, precipType: 'tropical',
+    baseline: {
+      temp:   [27.4, 28.9, 29.4, 29.0, 28.2, 27.0, 25.8, 25.5, 26.0, 27.3, 28.6, 27.7],
+      precip: [28,   46,   102,  150,  269,  460,  279,  64,   140,  206,  69,   25  ]
+    }
+  },
+  {
+    id: 'nairobi', name: 'Nairobi', country: 'Kenya', lat: -1.29, lng: 36.82,
+    population: 4400000, precipType: 'tropical',
+    baseline: {
+      temp:   [18.9, 19.6, 19.4, 18.3, 16.5, 15.1, 14.2, 14.7, 16.3, 17.7, 18.0, 18.2],
+      precip: [64,   58,   102,  211,  158,  46,   15,   23,   31,   53,   109,  86  ]
+    }
+  },
+  {
+    id: 'mumbai', name: 'Mumbai', country: 'India', lat: 19.08, lng: 72.88,
+    population: 20700000, precipType: 'tropical',
+    baseline: {
+      temp:   [24.6, 25.5, 27.5, 30.0, 31.3, 29.5, 27.9, 28.0, 28.3, 28.4, 27.4, 25.5],
+      precip: [3,    2,    3,    1,    18,   485,  617,  340,  264,  64,   13,   5   ]
+    }
+  },
+  {
+    id: 'beijing', name: 'Beijing', country: 'China', lat: 39.91, lng: 116.39,
+    population: 21500000, precipType: 'midlat',
+    baseline: {
+      temp:   [-3.0, 0.0,  6.8,  14.5, 20.2, 24.7, 26.4, 25.1, 19.4, 12.6, 3.7,  -1.7],
+      precip: [3,    5,    9,    26,   29,   78,   185,  149,  48,   17,   6,    2   ]
+    }
+  },
+  {
+    id: 'saoPaulo', name: 'São Paulo', country: 'Brazil', lat: -23.55, lng: -46.63,
+    population: 12300000, precipType: 'tropical',
+    baseline: {
+      temp:   [23.1, 23.4, 22.5, 20.1, 17.4, 15.3, 14.8, 16.1, 18.0, 19.7, 21.1, 22.5],
+      precip: [239,  215,  161,  72,   73,   56,   44,   38,   80,   123,  146,  201 ]
+    }
+  },
+  {
+    id: 'sydney', name: 'Sydney', country: 'Australia', lat: -33.87, lng: 151.21,
+    population: 5300000, precipType: 'southern_midlat',
+    baseline: {
+      temp:   [23.7, 23.7, 22.2, 19.3, 15.9, 13.2, 12.3, 13.4, 15.9, 18.5, 20.6, 22.5],
+      precip: [103,  118,  131,  127,  121,  130,  101,  80,   69,   77,   83,   78  ]
+    }
+  }
+];
+
+const VECTORS = {
+  dengue: {
+    name: 'Aedes aegypti',
+    disease: 'Dengue Fever',
+    icon: '🦟',
+    tempMin: 15, tempMax: 35, tempOptMin: 25, tempOptMax: 30,
+    tempActive: 18, precipMin: 50,
+    caseFatalityRate: 0.01,
+    specs: [
+      ['Survival range', '15°C – 35°C'],
+      ['Optimal temperature', '25°C – 30°C'],
+      ['Active month rule', 'Temp ≥ 18°C AND Precip ≥ 50 mm'],
+    ]
+  },
+  lyme: {
+    name: 'Ixodes scapularis',
+    disease: 'Lyme Disease',
+    icon: '🕷',
+    tempMin: 7, tempMax: 25, tempOptMin: 10, tempOptMax: 25,
+    tempActive: 7, precipMin: 40,
+    caseFatalityRate: 0.005,
+    specs: [
+      ['Survival range', '7°C – 25°C'],
+      ['Optimal temperature', '10°C – 25°C'],
+      ['Active month rule', 'Temp ≥ 7°C AND Precip ≥ 40 mm'],
+    ]
+  }
+};
+
+const PRECIP_FACTORS = {
+  'baseline': { tropical: 1.00, mediterranean: 1.00, midlat: 1.00, southern_midlat: 1.00 },
+  '+1.5':     { tropical: 1.075, mediterranean: 0.925, midlat: 1.03, southern_midlat: 0.955 },
+  '+4':       { tropical: 1.20,  mediterranean: 0.80,  midlat: 1.08, southern_midlat: 0.88  }
+};
+const TEMP_DELTAS = { 'baseline': 0, '+1.5': 1.5, '+4': 4 };
+
+const DEBRIEF = {
+  dengue: {
+    miami: "Miami's warm, wet climate supports Aedes aegypti nearly year-round. Additional warming pushes an already-endemic city further toward perennial risk. The limiting factor is brief winter dips below 18°C, not precipitation.",
+    newYork: "New York sits in a critical transition zone. Summer temperatures are sufficient, but the season is short. Under +1.5°C warming, the city gains 1–2 additional active months — a meaningful expansion of dengue risk for 8 million people.",
+    toronto: "Toronto's cool springs currently limit Aedes establishment to 3 months. Under +1.5°C, early-season warming extends this window. This is textbook northward range expansion driven by climate warming.",
+    london: "London's oceanic climate produces low summer precipitation — the key limiting factor. Even in warm months, the city rarely meets the 50mm/month moisture threshold. Aedes requires both heat AND water.",
+    madrid: "Madrid's extreme summer aridity is decisive: July temperatures are perfectly suitable (25°C) but precipitation is only 11mm — far below 50mm. This illustrates how a single tolerance factor can exclude a vector entirely.",
+    oslo: "Oslo remains too cold for Aedes aegypti in all realistic scenarios. Even under +4°C, only 1–2 months would cross 18°C. Temperature alone is not enough — moisture thresholds are rarely met in Norwegian summers.",
+    lagos: "Lagos is hyperendemic for dengue and yellow fever. Year-round warmth plus a long rainy season creates ideal conditions. With 15 million residents and limited healthcare infrastructure, this city carries enormous outbreak risk.",
+    nairobi: "Nairobi sits at 1,700m elevation, cooling temperatures by ~10°C versus sea level. Despite being 1° south of the equator, most months hover near the lower tolerance boundary. Under warming, more months push past 18°C.",
+    mumbai: "Mumbai's monsoon (June–October) provides massive precipitation, and temperatures are consistently optimal. With 20+ million residents exposed during 5 active months, Mumbai ranks among the world's highest dengue burden cities.",
+    beijing: "Beijing's monsoon delivers summer rainfall that, combined with warming temperatures, creates a growing 3-month dengue window. Under +1.5°C, this extends to 4–5 months — a significant transition for 21 million people.",
+    saoPaulo: "São Paulo is currently dengue-endemic with 8+ active months annually. Brazil reports among the highest global dengue counts. Warming extends the season and pushes risk into higher-altitude southern states.",
+    sydney: "Sydney's subtropical climate already supports 7+ active months. Under +1.5°C, this extends toward a near-year-round season. Australia has documented rising dengue activity, especially as northern species ranges shift southward."
+  },
+  lyme: {
+    miami: "While Miami temperatures stay above 7°C all year, Ixodes scapularis requires temperate deciduous forest ecosystems and specific host species absent from South Florida. Temperature + precipitation alone overpredict risk here — a reminder that habitat matters.",
+    newYork: "The northeastern U.S. is the global epicenter of Lyme disease. New York and surrounding areas have well-established Ixodes populations with 8 active months annually. Warming winters are extending the season further.",
+    toronto: "Lyme disease is a growing Canadian public health crisis. Warming winters have pushed tick populations north of the border. Toronto now has established Ixodes populations, with reported cases rising each decade.",
+    london: "Lyme disease is present and increasing across the UK. The mild, wet British climate provides 8–9 active months for Ixodes. Woodland and heathland habitats support dense tick populations throughout England and Wales.",
+    madrid: "Spain's Mediterranean summer creates a dry period (June–September) that stresses tick populations. While spring and fall conditions are suitable, the summer moisture gap significantly reduces active months. Limited Lyme transmission is documented in wetter northern Spain.",
+    oslo: "Norway has documented Lyme disease, particularly in coastal and island regions. Warming winters are extending the tick season northward. Oslo's 7 active months per year are sufficient for Ixodes, and cases are increasing.",
+    lagos: "Ixodes scapularis is a North American species absent from West Africa. This city is outside its native range. West Africa has other tick-borne diseases, but not Lyme from this specific vector.",
+    nairobi: "Similar to Lagos, Ixodes scapularis is not present in East Africa. The region has native tick species transmitting different diseases (e.g., African tick bite fever), but Lyme disease from this vector is not a concern here.",
+    mumbai: "Tropical South Asia is outside the natural range of Ixodes scapularis, which requires temperate deciduous forests. Mumbai's climate and habitat are unsuitable for this tick species.",
+    beijing: "China has native Ixodes persulcatus (a close relative) that does transmit Lyme disease. Under our simplified model, Beijing's conditions appear suitable, and warming is indeed expanding tick activity in northern China.",
+    saoPaulo: "Ixodes scapularis is a North American/European species. South America has its own tick fauna, but Lyme disease from this specific vector is not present in Brazil.",
+    sydney: "Australia has its own tick species (Ixodes holocyclus) with different disease associations. I. scapularis is not present in Australia. The simple climate model overestimates risk here — biogeographic range limits apply."
+  }
+};
+
+// =====================================================================
+// STATE
+// =====================================================================
+
+let gameState = {
+  vectorKey: null,
+  scenario: 'baseline',
+  visitedCities: new Set(),
+  allocations: {},        // cityId -> [0,0,0,0,0,0,0,0,0,0,0,0]
+  expandedAllocCity: null,
+  selectedCityId: null,
+  exploreMap: null,
+  resultsMap: null,
+  cityMarkers: {},
+  climatoChart: null,
+  currentRound: 1,
+  roundScenario: 'baseline',
+  round1Results: null,
+  round1Stats: null,
+  round1Allocations: {},
+  round2Results: null,
+  round2Stats: null,
+  round2Allocations: {}
+};
+
+// =====================================================================
+// SCENARIO COMPUTATION
+// =====================================================================
+
+function getScenarioData(city, scenario) {
+  const delta = TEMP_DELTAS[scenario];
+  const factor = PRECIP_FACTORS[scenario][city.precipType];
+  return {
+    temp:   city.baseline.temp.map(t => +(t + delta).toFixed(1)),
+    precip: city.baseline.precip.map(p => +(p * factor).toFixed(1))
+  };
+}
+
+function getActiveMonths(city, scenario, vectorKey) {
+  const v = VECTORS[vectorKey];
+  const data = getScenarioData(city, scenario);
+  const active = [];
+  for (let i = 0; i < 12; i++) {
+    if (data.temp[i] >= v.tempActive && data.precip[i] >= v.precipMin) {
+      active.push(i);
+    }
+  }
+  return active;
+}
+
+// =====================================================================
+// START SCREEN
+// =====================================================================
+
+function selectVector(key) {
+  gameState.vectorKey = key;
+  document.getElementById('card-dengue').classList.toggle('selected', key === 'dengue');
+  document.getElementById('card-lyme').classList.toggle('selected', key === 'lyme');
+  document.getElementById('start-btn').disabled = false;
+}
+
+function showBriefing() {
+  const v = VECTORS[gameState.vectorKey];
+  const modal = document.getElementById('briefing-modal');
+  document.getElementById('briefing-title').textContent = `${v.icon} Mission Briefing: ${v.name}`;
+
+  let rows = v.specs.map(([k, val]) => `<tr><td>${k}</td><td><strong>${val}</strong></td></tr>`).join('');
+
+  document.getElementById('briefing-content').innerHTML = `
+    <p style="margin-bottom:1rem;color:var(--muted);font-size:0.9rem;line-height:1.6">
+      A warming climate is shifting the geographic range of disease vectors. Your mission:
+      analyze monthly climate data for 12 cities, identify which months the vector can survive,
+      and allocate medical resources to protect populations during those months.
+    </p>
+    <table class="spec-table">
+      <thead><tr><th>Parameter</th><th>Value</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="briefing-note">
+      <strong>Your task:</strong> Use the climatograms to determine which months each city's
+      temperature AND precipitation meet the vector's active thresholds. Then allocate
+      <strong>30 medical resource units</strong> across cities and months. Resources placed
+      in active months save lives. Resources in inactive months are wasted.
+    </div>
+    <div class="briefing-note" style="border-color:var(--accent)">
+      <strong>Two rounds:</strong> In Round 1, you'll respond to outbreaks under current
+      <strong>baseline temperatures</strong>. In Round 2, the same cities face <strong>+4°C warming</strong>.
+      After both rounds, you'll see how climate change expanded the disease threat.<br>
+      You can view all three climate scenarios during investigation to inform your decisions.
+    </div>
+  `;
+
+  modal.classList.remove('hidden');
+}
+
+function startExplore() {
+  document.getElementById('briefing-modal').classList.add('hidden');
+  showScreen('explore-screen');
+
+  // Set default scenario view to match round
+  const defaultScenario = gameState.currentRound === 1 ? 'baseline' : '+4';
+  setScenario(defaultScenario);
+
+  initExploreMap();
+  updateVectorRefCard();
+  updateRoundLabels();
+}
+
+// =====================================================================
+// SCREEN MANAGEMENT
+// =====================================================================
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// =====================================================================
+// EXPLORE MAP
+// =====================================================================
+
+function initExploreMap() {
+  if (gameState.exploreMap) {
+    gameState.exploreMap.remove();
+    gameState.exploreMap = null;
+    gameState.cityMarkers = {};
+  }
+
+  const map = L.map('explore-map', { zoomControl: true, scrollWheelZoom: true });
+  map.setView([20, 10], 2);
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    subdomains: 'abcd',
+    maxZoom: 19
+  }).addTo(map);
+
+  gameState.exploreMap = map;
+
+  CITIES.forEach(city => {
+    const marker = L.circleMarker([city.lat, city.lng], {
+      radius: 8,
+      fillColor: '#8899aa',
+      color: '#ffffff',
+      weight: 0,
+      opacity: 1,
+      fillOpacity: 0.85
+    }).addTo(map);
+
+    marker.bindTooltip(city.name, { permanent: false, direction: 'top', className: 'city-tooltip' });
+    marker.on('click', () => selectCity(city.id));
+
+    gameState.cityMarkers[city.id] = marker;
+  });
+
+  updateAllMarkers();
+}
+
+function updateAllMarkers() {
+  if (!gameState.exploreMap) return;
+  CITIES.forEach(city => updateMarker(city.id));
+}
+
+function updateMarker(cityId) {
+  const marker = gameState.cityMarkers[cityId];
+  if (!marker) return;
+  const isVisited = gameState.visitedCities.has(cityId);
+  const isSelected = gameState.selectedCityId === cityId;
+
+  const color = isVisited ? '#00d4ff' : '#8899aa';
+
+  marker.setStyle({
+    fillColor: color,
+    color: isSelected ? '#ffffff' : color,
+    weight: isSelected ? 3 : 0,
+    radius: isSelected ? 10 : 8
+  });
+}
+
+// =====================================================================
+// CITY SELECTION & CLIMATOGRAM
+// =====================================================================
+
+function selectCity(cityId) {
+  gameState.selectedCityId = cityId;
+  gameState.visitedCities.add(cityId);
+  updateAllMarkers();
+  updateVisitedCount();
+
+  const city = CITIES.find(c => c.id === cityId);
+  document.getElementById('no-city-msg').style.display = 'none';
+  const detail = document.getElementById('city-detail');
+  detail.style.display = 'flex';
+
+  document.getElementById('detail-city-name').textContent = city.name;
+  document.getElementById('detail-city-country').textContent = city.country;
+  document.getElementById('detail-city-pop').textContent = city.population.toLocaleString();
+
+  renderClimatogram(city);
+}
+
+function updateVisitedCount() {
+  const count = gameState.visitedCities.size;
+  document.getElementById('visited-count').textContent = count;
+  const btn = document.getElementById('proceed-allocate-btn');
+  btn.disabled = count < 12;
+
+  const summary = document.getElementById('footer-summary');
+  if (count === 12) {
+    summary.textContent = 'All cities explored! Proceed to resource allocation.';
+    summary.style.color = 'var(--success)';
+  } else {
+    summary.textContent = `Explore all 12 cities to unlock resource allocation. (${12 - count} remaining)`;
+    summary.style.color = 'var(--muted)';
+  }
+}
+
+function updateVectorRefCard() {
+  const v = VECTORS[gameState.vectorKey];
+  document.getElementById('vector-ref-card').innerHTML =
+    `<strong>${v.icon} ${v.name} — Reference</strong><br>` +
+    `Active when: Temp ≥ <strong>${v.tempActive}°C</strong> AND Precip ≥ <strong>${v.precipMin} mm</strong><br>` +
+    `Survival range: <strong>${v.tempMin}°C – ${v.tempMax}°C</strong>`;
+}
+
+function renderClimatogram(city) {
+  const scenario = gameState.scenario;
+  const data = getScenarioData(city, scenario);
+
+  // Destroy old chart
+  if (gameState.climatoChart) {
+    gameState.climatoChart.destroy();
+    gameState.climatoChart = null;
+  }
+
+  const canvas = document.getElementById('climatogram-canvas');
+  const ctx = canvas.getContext('2d');
+
+  // Clamp precip for display (Walter-Lieth caps at 90mm on right axis)
+  const precipDisplay = data.precip.map(p => Math.min(p, 90));
+
+  // Uniform blue for all bars — no active/inactive coloring
+  const barColor = 'rgba(0,180,255,0.6)';
+
+  gameState.climatoChart = new Chart(ctx, {
+    data: {
+      labels: MONTHS,
+      datasets: [
+        {
+          type: 'bar',
+          label: 'Precip (mm)',
+          data: precipDisplay,
+          backgroundColor: barColor,
+          borderColor: 'rgba(0,180,255,0.8)',
+          borderWidth: 0,
+          yAxisID: 'y1',
+          order: 2
+        },
+        {
+          type: 'line',
+          label: 'Temp (°C)',
+          data: data.temp,
+          borderColor: '#ff6b6b',
+          backgroundColor: 'rgba(255,107,107,0.08)',
+          pointBackgroundColor: '#ff6b6b',
+          pointRadius: 3,
+          tension: 0.4,
+          yAxisID: 'y',
+          order: 1,
+          fill: false
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false }
+      },
+      scales: {
+        y: {
+          type: 'linear',
+          position: 'left',
+          min: -10,
+          max: 45,
+          grid: { color: 'rgba(255,255,255,0.06)' },
+          ticks: { color: '#ff6b6b', font: { size: 10 }, stepSize: 10 },
+          title: { display: true, text: '°C', color: '#ff6b6b', font: { size: 10 } }
+        },
+        y1: {
+          type: 'linear',
+          position: 'right',
+          min: -20,
+          max: 90,
+          grid: { display: false },
+          ticks: { color: '#00b4ff', font: { size: 10 }, stepSize: 20 },
+          title: { display: true, text: 'mm', color: '#00b4ff', font: { size: 10 } }
+        },
+        x: {
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: { color: '#8899aa', font: { size: 10 } }
+        }
+      }
+    }
+  });
+}
+
+function setScenario(scenario) {
+  gameState.scenario = scenario;
+  document.querySelectorAll('.scenario-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.scenario === scenario);
+  });
+
+  if (gameState.selectedCityId) {
+    const city = CITIES.find(c => c.id === gameState.selectedCityId);
+    renderClimatogram(city);
+  }
+}
+
+// =====================================================================
+// ALLOCATE PHASE
+// =====================================================================
+
+function showAllocate() {
+  CITIES.forEach(city => {
+    if (!(city.id in gameState.allocations)) {
+      gameState.allocations[city.id] = new Array(12).fill(0);
+    }
+  });
+
+  renderFormulaPanel();
+  renderAllocCityList();
+  showScreen('allocate-screen');
+  updateRoundLabels();
+}
+
+function renderFormulaPanel() {
+  const v = VECTORS[gameState.vectorKey];
+  const center = ((v.tempMin + v.tempMax) / 2).toFixed(0);
+  const range = ((v.tempMax - v.tempMin) / 2).toFixed(0);
+  document.getElementById('formula-panel').innerHTML = `
+    <strong style="color:var(--text)">Scoring Formula</strong><br>
+    For each city, for each month, under the <strong>${gameState.roundScenario === 'baseline' ? 'Baseline' : '+4°C'}</strong> scenario:<br>
+    1. A month is <strong>active</strong> when temp &ge; ${v.tempActive}°C AND precip &ge; ${v.precipMin}mm<br>
+    2. <code>tempSuitability = clamp(1 - |temp - ${center}| / range, 0, 1)</code> — range is ${range}°C below optimal, ${Math.round(range * 1.5)}°C above (vectors tolerate heat better than cold)<br>
+    3. <code>monthlyInfected = (population / 1,000,000) × 100,000 × tempSuitability</code><br>
+    4. <code>monthlyDeaths = monthlyInfected × ${v.caseFatalityRate}</code> (case fatality rate)<br>
+    5. With N resources: <code>deathsRemaining = monthlyDeaths × 0.7<sup>N</sup></code> (diminishing returns)<br>
+    6. Inactive months produce <strong>0 deaths</strong> — resources placed there are wasted<br>
+    <span style="color:var(--warning)">Tip: Larger populations and months closer to ${center}°C produce more deaths. Spread resources across high-impact city-months.</span>
+  `;
+}
+
+function toggleFormula() {
+  document.getElementById('formula-panel').classList.toggle('hidden');
+}
+
+function renderAllocCityList() {
+  const list = document.getElementById('alloc-city-list');
+  list.innerHTML = '';
+
+  CITIES.forEach(city => {
+    const alloc = gameState.allocations[city.id];
+    const cityTotal = alloc.reduce((a, b) => a + b, 0);
+    const isExpanded = gameState.expandedAllocCity === city.id;
+
+    const card = document.createElement('div');
+    card.className = 'alloc-city-card' + (isExpanded ? ' expanded' : '');
+    card.id = `alloc-card-${city.id}`;
+
+    // Header
+    const header = document.createElement('div');
+    header.className = 'alloc-city-header';
+    header.onclick = () => toggleAllocCity(city.id);
+
+    const popStr = city.population >= 1000000
+      ? (city.population / 1000000).toFixed(1) + 'M'
+      : (city.population / 1000).toFixed(0) + 'K';
+
+    header.innerHTML = `
+      <span class="alloc-city-name">${city.name}</span>
+      <span class="alloc-city-pop">Pop: ${popStr}</span>
+      <span class="mini-month-strip" id="mini-${city.id}">
+        ${MONTHS.map((_, i) => `<span class="mini-month-cell${alloc[i] > 0 ? ' has-resource' : ''}"></span>`).join('')}
+      </span>
+      <span class="alloc-city-total" id="city-total-${city.id}">${cityTotal}</span>
+      <span class="alloc-expand-icon">&#9660;</span>
+    `;
+
+    // Expanded month grid
+    const grid = document.createElement('div');
+    grid.className = 'alloc-month-grid';
+    grid.innerHTML = `
+      <div class="month-row-labels">
+        ${MONTHS.map(m => `<div class="month-label-cell">${m}</div>`).join('')}
+      </div>
+      <div class="month-row" id="month-row-${city.id}">
+        ${MONTHS.map((_, i) => `
+          <div class="month-alloc-cell" id="cell-${city.id}-${i}">
+            <span class="cell-val">${alloc[i]}</span>
+            <span class="cell-btns">
+              <button class="cell-btn" onclick="event.stopPropagation(); changeMonthAlloc('${city.id}', ${i}, -1)">−</button>
+              <button class="cell-btn" onclick="event.stopPropagation(); changeMonthAlloc('${city.id}', ${i}, 1)">+</button>
+            </span>
+          </div>
+        `).join('')}
+      </div>
+    `;
+
+    card.appendChild(header);
+    card.appendChild(grid);
+    list.appendChild(card);
+  });
+
+  updateResourceTracker();
+}
+
+function toggleAllocCity(cityId) {
+  if (gameState.expandedAllocCity === cityId) {
+    gameState.expandedAllocCity = null;
+  } else {
+    gameState.expandedAllocCity = cityId;
+  }
+  document.querySelectorAll('.alloc-city-card').forEach(card => {
+    const id = card.id.replace('alloc-card-', '');
+    card.classList.toggle('expanded', id === gameState.expandedAllocCity);
+  });
+}
+
+function changeMonthAlloc(cityId, monthIndex, delta) {
+  const alloc = gameState.allocations[cityId];
+  const newVal = alloc[monthIndex] + delta;
+  if (newVal < 0) return;
+
+  const currentTotal = getTotalAllocated();
+  if (delta > 0 && currentTotal >= TOTAL_RESOURCES) return;
+
+  alloc[monthIndex] = newVal;
+
+  // Update cell display
+  const cell = document.getElementById(`cell-${cityId}-${monthIndex}`);
+  if (cell) cell.querySelector('.cell-val').textContent = newVal;
+
+  // Update mini strip
+  const miniStrip = document.getElementById(`mini-${cityId}`);
+  if (miniStrip) {
+    const cells = miniStrip.querySelectorAll('.mini-month-cell');
+    cells[monthIndex].classList.toggle('has-resource', newVal > 0);
+  }
+
+  // Update city total
+  const cityTotal = alloc.reduce((a, b) => a + b, 0);
+  const totalEl = document.getElementById(`city-total-${cityId}`);
+  if (totalEl) totalEl.textContent = cityTotal;
+
+  updateResourceTracker();
+}
+
+function getTotalAllocated() {
+  return CITIES.reduce((sum, city) => {
+    const alloc = gameState.allocations[city.id];
+    return sum + (alloc ? alloc.reduce((a, b) => a + b, 0) : 0);
+  }, 0);
+}
+
+function updateResourceTracker() {
+  const used = getTotalAllocated();
+  document.getElementById('resources-used').textContent = used;
+  document.getElementById('resource-bar').style.width = `${(used / TOTAL_RESOURCES) * 100}%`;
+
+  const hint = document.getElementById('allocation-hint');
+  const remaining = TOTAL_RESOURCES - used;
+  if (remaining === 0) {
+    hint.textContent = 'All 30 resources allocated!';
+    hint.style.color = 'var(--success)';
+  } else {
+    hint.textContent = `${remaining} unit${remaining !== 1 ? 's' : ''} remaining. Click months to allocate.`;
+    hint.style.color = 'var(--muted)';
+  }
+}
+
+function goBack() {
+  showScreen('explore-screen');
+  setTimeout(() => {
+    if (gameState.exploreMap) gameState.exploreMap.invalidateSize();
+  }, 100);
+}
+
+// =====================================================================
+// SIMULATION
+// =====================================================================
+
+function runSimulation() {
+  const vectorKey = gameState.vectorKey;
+  const v = VECTORS[vectorKey];
+  const tempCenter = (v.tempMin + v.tempMax) / 2;
+  const tempRange  = (v.tempMax - v.tempMin) / 2;
+
+  const results = CITIES.map(city => {
+    const data = getScenarioData(city, gameState.roundScenario);
+    const alloc = gameState.allocations[city.id] || new Array(12).fill(0);
+
+    const months = MONTHS.map((label, i) => {
+      const isActive = data.temp[i] >= v.tempActive && data.precip[i] >= v.precipMin;
+      const resourcesHere = alloc[i];
+
+      if (!isActive) {
+        return {
+          label, index: i, isActive, resourcesHere,
+          monthlyDeaths: 0, livesSaved: 0, deathsRemaining: 0, wasted: resourcesHere
+        };
+      }
+
+      const distFromCenter = data.temp[i] - tempCenter;
+      const effectiveRange = distFromCenter > 0 ? tempRange * 1.5 : tempRange;
+      const tempSuit = Math.max(0, Math.min(1,
+        1 - Math.abs(distFromCenter) / effectiveRange
+      ));
+      const monthlyInfected = (city.population / 1000000) * 100000 * tempSuit;
+      const monthlyDeaths   = monthlyInfected * v.caseFatalityRate;
+      const deathsRemaining = monthlyDeaths * Math.pow(0.7, resourcesHere);
+      const livesSaved      = monthlyDeaths - deathsRemaining;
+
+      return {
+        label, index: i, isActive, resourcesHere, tempSuit,
+        monthlyDeaths, livesSaved, deathsRemaining, wasted: 0
+      };
+    });
+
+    const totalDeaths = months.reduce((s, m) => s + m.monthlyDeaths, 0);
+    const totalSaved  = months.reduce((s, m) => s + m.livesSaved, 0);
+    const totalLost   = months.reduce((s, m) => s + m.deathsRemaining, 0);
+    const totalWasted = months.reduce((s, m) => s + m.wasted, 0);
+    const activeCount = months.filter(m => m.isActive).length;
+
+    return { city, months, totalDeaths, totalSaved, totalLost, totalWasted, activeCount };
+  });
+
+  const grandTotalDeaths = results.reduce((s, r) => s + r.totalDeaths, 0);
+  const grandTotalSaved  = results.reduce((s, r) => s + r.totalSaved, 0);
+  const grandTotalWasted = results.reduce((s, r) => s + r.totalWasted, 0);
+  const score = grandTotalDeaths > 0 ? (grandTotalSaved / grandTotalDeaths) * 100 : 0;
+
+  // Store results by round
+  if (gameState.currentRound === 1) {
+    gameState.round1Results = results;
+    gameState.round1Stats = { totalSaved: grandTotalSaved, totalDeaths: grandTotalDeaths, score, totalWasted: grandTotalWasted };
+    gameState.round1Allocations = JSON.parse(JSON.stringify(gameState.allocations));
+  } else {
+    gameState.round2Results = results;
+    gameState.round2Stats = { totalSaved: grandTotalSaved, totalDeaths: grandTotalDeaths, score, totalWasted: grandTotalWasted };
+    gameState.round2Allocations = JSON.parse(JSON.stringify(gameState.allocations));
+  }
+
+  showResults(results, grandTotalSaved, grandTotalDeaths, score, grandTotalWasted);
+}
+
+// =====================================================================
+// RESULTS
+// =====================================================================
+
+function showResults(results, totalSaved, totalDeaths, score, totalWasted) {
+  showScreen('results-screen');
+
+  document.getElementById('lives-saved-val').textContent = Math.round(totalSaved).toLocaleString();
+  document.getElementById('lives-max-val').textContent   = Math.round(totalDeaths).toLocaleString();
+  document.getElementById('score-pct').textContent       = `${score.toFixed(1)}%`;
+
+  const gradeEl = document.getElementById('score-grade');
+  if (score >= 80) { gradeEl.textContent = 'Excellent Response!'; gradeEl.style.color = 'var(--success)'; }
+  else if (score >= 60) { gradeEl.textContent = 'Good Effort'; gradeEl.style.color = 'var(--accent)'; }
+  else if (score >= 40) { gradeEl.textContent = 'Needs Improvement'; gradeEl.style.color = 'var(--warning)'; }
+  else { gradeEl.textContent = 'Critical Miss'; gradeEl.style.color = 'var(--danger)'; }
+
+  const wasteEl = document.getElementById('waste-summary');
+  if (totalWasted > 0) {
+    wasteEl.textContent = `${totalWasted} resource unit${totalWasted !== 1 ? 's' : ''} wasted on inactive months`;
+  } else {
+    wasteEl.textContent = 'No resources wasted!';
+    wasteEl.style.color = 'var(--success)';
+  }
+
+  renderHeatmap(results);
+  buildDebriefTable(results);
+  initResultsMap(results);
+
+  // Round label
+  const roundLabel = document.getElementById('results-round-label');
+  const scenarioLabel = gameState.roundScenario === 'baseline' ? 'Baseline' : '+4°C Warming';
+  roundLabel.textContent = `Round ${gameState.currentRound} Results: ${scenarioLabel}`;
+
+  // Dynamic footer button
+  const footerWrap = document.getElementById('results-footer-wrap');
+  if (gameState.currentRound === 1) {
+    footerWrap.innerHTML = '<button class="btn btn-danger" onclick="showRound2Interstitial()">Continue to Round 2: +4°C Warming →</button>';
+  } else {
+    footerWrap.innerHTML = '<button class="btn btn-primary" onclick="showComparison()">See Climate Comparison →</button>';
+  }
+}
+
+function renderHeatmap(results) {
+  const wrap = document.getElementById('heatmap-wrap');
+  let html = '<table class="heatmap-table"><thead><tr><th>City</th>';
+  MONTHS.forEach(m => { html += `<th>${m}</th>`; });
+  html += '</tr></thead><tbody>';
+
+  results.forEach(r => {
+    html += `<tr><td class="city-label-cell">${r.city.name}</td>`;
+    r.months.forEach(m => {
+      let cls, content;
+      if (m.isActive && m.resourcesHere > 0) {
+        cls = 'hm-green';
+        content = m.resourcesHere;
+      } else if (m.isActive && m.resourcesHere === 0) {
+        cls = 'hm-red';
+        content = Math.round(m.deathsRemaining) || '<1';
+      } else if (!m.isActive && m.resourcesHere > 0) {
+        cls = 'hm-yellow';
+        content = m.resourcesHere;
+      } else {
+        cls = 'hm-gray';
+        content = '-';
+      }
+      const title = `${m.label}: ${m.isActive ? 'ACTIVE' : 'Inactive'}` +
+        (m.resourcesHere > 0 ? `, ${m.resourcesHere} resource${m.resourcesHere > 1 ? 's' : ''}` : '') +
+        (m.isActive ? `, ${Math.round(m.monthlyDeaths)} potential deaths` : '');
+      html += `<td class="${cls}" title="${title}">${content}</td>`;
+    });
+    html += '</tr>';
+  });
+
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+function buildDebriefTable(results) {
+  const tbody = document.getElementById('debrief-tbody');
+  tbody.innerHTML = '';
+
+  const debriefKey = gameState.vectorKey;
+
+  results.forEach(r => {
+    const explanation = DEBRIEF[debriefKey][r.city.id] || '';
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong>${r.city.name}</strong><br><span style="color:var(--muted);font-size:0.75rem">${r.city.country}</span></td>
+      <td>${r.city.population.toLocaleString()}</td>
+      <td>${r.activeCount} / 12</td>
+      <td><span class="outcome-lost">${Math.round(r.totalDeaths).toLocaleString()}</span></td>
+      <td><span class="outcome-saved">${Math.round(r.totalSaved).toLocaleString()}</span></td>
+      <td>${r.totalWasted > 0 ? `<span style="color:var(--warning)">${r.totalWasted}</span>` : '<span style="color:var(--success)">0</span>'}</td>
+      <td class="explanation-cell">${explanation}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function initResultsMap(results) {
+  if (gameState.resultsMap) {
+    gameState.resultsMap.remove();
+    gameState.resultsMap = null;
+  }
+
+  const map = L.map('results-map', { zoomControl: true, scrollWheelZoom: true });
+  map.setView([20, 10], 2);
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    subdomains: 'abcd',
+    maxZoom: 19
+  }).addTo(map);
+
+  gameState.resultsMap = map;
+
+  results.forEach(r => {
+    const lost = r.totalLost;
+    const radius = Math.max(5, Math.sqrt(lost) * 0.5);
+    const hasDeaths = lost > 0.5;
+    const color = hasDeaths ? '#ff4757' : '#00ff88';
+    const opacity = hasDeaths ? 0.7 : 0.3;
+
+    const marker = L.circleMarker([r.city.lat, r.city.lng], {
+      radius,
+      fillColor: color,
+      color: color,
+      weight: 1,
+      opacity: 1,
+      fillOpacity: opacity
+    }).addTo(map);
+
+    marker.bindTooltip(
+      `<strong>${r.city.name}</strong><br>` +
+      `Lives lost: ${Math.round(lost).toLocaleString()}<br>` +
+      `Lives saved: ${Math.round(r.totalSaved).toLocaleString()}<br>` +
+      `Resources wasted: ${r.totalWasted}`,
+      { sticky: true }
+    );
+  });
+}
+
+// =====================================================================
+// PLAY AGAIN
+// =====================================================================
+
+function playAgain() {
+  if (gameState.exploreMap) { gameState.exploreMap.remove(); }
+  if (gameState.resultsMap) { gameState.resultsMap.remove(); }
+  if (gameState.climatoChart) { gameState.climatoChart.destroy(); }
+
+  gameState = {
+    vectorKey: null,
+    scenario: 'baseline',
+    visitedCities: new Set(),
+    allocations: {},
+    expandedAllocCity: null,
+    selectedCityId: null,
+    exploreMap: null,
+    resultsMap: null,
+    cityMarkers: {},
+    climatoChart: null,
+    currentRound: 1,
+    roundScenario: 'baseline',
+    round1Results: null,
+    round1Stats: null,
+    round1Allocations: {},
+    round2Results: null,
+    round2Stats: null,
+    round2Allocations: {}
+  };
+
+  document.getElementById('card-dengue').classList.remove('selected');
+  document.getElementById('card-lyme').classList.remove('selected');
+  document.getElementById('start-btn').disabled = true;
+  document.getElementById('visited-count').textContent = '0';
+  document.getElementById('no-city-msg').style.display = 'flex';
+  document.getElementById('city-detail').style.display = 'none';
+  document.getElementById('proceed-allocate-btn').disabled = true;
+  document.getElementById('footer-summary').textContent = 'Explore all 12 cities to unlock resource allocation.';
+  document.getElementById('footer-summary').style.color = 'var(--muted)';
+  document.querySelectorAll('.scenario-btn').forEach(b => b.classList.toggle('active', b.dataset.scenario === 'baseline'));
+  document.getElementById('formula-panel').classList.add('hidden');
+  document.getElementById('round2-interstitial').classList.add('hidden');
+
+  showScreen('start-screen');
+}
+
+// =====================================================================
+// ROUND MANAGEMENT
+// =====================================================================
+
+function updateRoundLabels() {
+  const roundNum = gameState.currentRound;
+  const scenarioLabel = gameState.roundScenario === 'baseline' ? 'Baseline' : '+4°C Warming';
+  const labelHTML = `Round ${roundNum} — Simulation: <strong>${scenarioLabel}</strong>`;
+
+  const exploreLabel = document.getElementById('explore-round-label');
+  if (exploreLabel) exploreLabel.innerHTML = labelHTML;
+
+  const allocLabel = document.getElementById('allocate-round-label');
+  if (allocLabel) allocLabel.innerHTML = labelHTML;
+}
+
+function showRound2Interstitial() {
+  document.getElementById('round2-interstitial').classList.remove('hidden');
+}
+
+function startRound2() {
+  document.getElementById('round2-interstitial').classList.add('hidden');
+
+  // Update round state
+  gameState.currentRound = 2;
+  gameState.roundScenario = '+4';
+  gameState.allocations = {};
+  gameState.visitedCities = new Set();
+  gameState.selectedCityId = null;
+  gameState.expandedAllocCity = null;
+
+  // Reset explore UI
+  document.getElementById('visited-count').textContent = '0';
+  document.getElementById('no-city-msg').style.display = 'flex';
+  document.getElementById('city-detail').style.display = 'none';
+  document.getElementById('proceed-allocate-btn').disabled = true;
+  document.getElementById('footer-summary').textContent = 'Explore all 12 cities to unlock resource allocation.';
+  document.getElementById('footer-summary').style.color = 'var(--muted)';
+
+  // Set default scenario view to +4°C
+  setScenario('+4');
+
+  showScreen('explore-screen');
+  initExploreMap();
+  updateVectorRefCard();
+  updateRoundLabels();
+}
+
+// =====================================================================
+// COMPARISON SCREEN
+// =====================================================================
+
+function showComparison() {
+  showScreen('comparison-screen');
+
+  const r1 = gameState.round1Results;
+  const r2 = gameState.round2Results;
+  const s1 = gameState.round1Stats;
+  const s2 = gameState.round2Stats;
+
+  const r1Active = r1.reduce((s, r) => s + r.activeCount, 0);
+  const r2Active = r2.reduce((s, r) => s + r.activeCount, 0);
+
+  renderComparisonStats(r1Active, r2Active, s1, s2);
+  renderComparisonHeatmap(r1, 'comparison-heatmap-r1');
+  renderComparisonHeatmap(r2, 'comparison-heatmap-r2');
+  renderComparisonCityTable(r1, r2);
+  renderComparisonNarrative(r1Active, r2Active, s1, s2);
+}
+
+function renderComparisonStats(r1Active, r2Active, s1, s2) {
+  const area = document.getElementById('comparison-stats-area');
+  const eff1 = s1.totalDeaths > 0 ? s1.totalSaved / s1.totalDeaths * 100 : 0;
+  const eff2 = s2.totalDeaths > 0 ? s2.totalSaved / s2.totalDeaths * 100 : 0;
+
+  const stats = [
+    { label: 'Active City-Months', v1: r1Active, v2: r2Active, fmt: v => String(v), higherIsWorse: true },
+    { label: 'Potential Deaths', v1: Math.round(s1.totalDeaths), v2: Math.round(s2.totalDeaths), fmt: v => v.toLocaleString(), higherIsWorse: true },
+    { label: 'Lives Saved', v1: Math.round(s1.totalSaved), v2: Math.round(s2.totalSaved), fmt: v => v.toLocaleString(), higherIsWorse: false },
+    { label: 'Effectiveness', v1: eff1, v2: eff2, fmt: v => v.toFixed(1) + '%', higherIsWorse: false }
+  ];
+
+  let html = '<div class="comparison-stats-row">';
+  stats.forEach(s => {
+    const delta = s.v2 - s.v1;
+    const isWorse = s.higherIsWorse ? delta > 0 : delta < 0;
+    const deltaClass = delta === 0 ? '' : (isWorse ? 'comp-delta-bad' : 'comp-delta-good');
+    const sign = delta > 0 ? '+' : '';
+
+    html += `
+      <div class="comparison-stat-card">
+        <div class="comp-stat-label">${s.label}</div>
+        <div class="comp-stat-row">
+          <div class="comp-stat-val">Baseline: <span>${s.fmt(s.v1)}</span></div>
+          <div class="comp-stat-val">+4°C: <span>${s.fmt(s.v2)}</span></div>
+        </div>
+        <div class="comp-stat-delta ${deltaClass}">${sign}${s.fmt(delta)}</div>
+      </div>
+    `;
+  });
+  html += '</div>';
+  area.innerHTML = html;
+}
+
+function renderComparisonHeatmap(results, containerId) {
+  const wrap = document.getElementById(containerId);
+  let html = '<table class="heatmap-table"><thead><tr><th>City</th>';
+  MONTHS.forEach(m => { html += `<th>${m}</th>`; });
+  html += '</tr></thead><tbody>';
+
+  results.forEach(r => {
+    html += `<tr><td class="city-label-cell">${r.city.name}</td>`;
+    r.months.forEach(m => {
+      let cls, content;
+      if (m.isActive && m.resourcesHere > 0) {
+        cls = 'hm-green';
+        content = m.resourcesHere;
+      } else if (m.isActive && m.resourcesHere === 0) {
+        cls = 'hm-red';
+        content = '✕';
+      } else if (!m.isActive && m.resourcesHere > 0) {
+        cls = 'hm-yellow';
+        content = m.resourcesHere;
+      } else {
+        cls = 'hm-gray';
+        content = '-';
+      }
+      html += `<td class="${cls}">${content}</td>`;
+    });
+    html += '</tr>';
+  });
+
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+function renderComparisonCityTable(r1, r2) {
+  const wrap = document.getElementById('comparison-city-table-wrap');
+  let html = `<table class="debrief-table">
+    <thead><tr>
+      <th>City</th><th>Population</th>
+      <th>Active Months (Baseline)</th><th>Active Months (+4°C)</th><th>Change</th>
+      <th>Deaths (Baseline)</th><th>Deaths (+4°C)</th><th>Increase</th>
+    </tr></thead><tbody>`;
+
+  for (let i = 0; i < r1.length; i++) {
+    const c1 = r1[i], c2 = r2[i];
+    const monthDelta = c2.activeCount - c1.activeCount;
+    const deathDelta = Math.round(c2.totalDeaths) - Math.round(c1.totalDeaths);
+
+    html += `<tr>
+      <td><strong>${c1.city.name}</strong></td>
+      <td>${c1.city.population.toLocaleString()}</td>
+      <td>${c1.activeCount}</td>
+      <td>${c2.activeCount}</td>
+      <td style="color:${monthDelta > 0 ? 'var(--danger)' : monthDelta < 0 ? 'var(--success)' : 'var(--muted)'};font-weight:700">
+        ${monthDelta > 0 ? '+' : ''}${monthDelta}
+      </td>
+      <td><span class="outcome-lost">${Math.round(c1.totalDeaths).toLocaleString()}</span></td>
+      <td><span class="outcome-lost">${Math.round(c2.totalDeaths).toLocaleString()}</span></td>
+      <td style="color:${deathDelta > 0 ? 'var(--danger)' : 'var(--muted)'};font-weight:700">
+        ${deathDelta > 0 ? '+' + deathDelta.toLocaleString() : deathDelta === 0 ? '—' : deathDelta.toLocaleString()}
+      </td>
+    </tr>`;
+  }
+
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+function renderComparisonNarrative(r1Active, r2Active, s1, s2) {
+  const area = document.getElementById('comparison-narrative-area');
+  const v = VECTORS[gameState.vectorKey];
+  const extraMonths = r2Active - r1Active;
+  const extraDeaths = Math.round(s2.totalDeaths - s1.totalDeaths);
+  const eff1 = s1.totalDeaths > 0 ? (s1.totalSaved / s1.totalDeaths * 100).toFixed(1) : '0.0';
+  const eff2 = s2.totalDeaths > 0 ? (s2.totalSaved / s2.totalDeaths * 100).toFixed(1) : '0.0';
+
+  area.innerHTML = `
+    <div class="comparison-section">
+      <div class="comparison-section-title">What Does This Mean?</div>
+      <div class="comparison-narrative">
+        Under <strong>+4°C warming</strong>, ${v.name} gained
+        <span class="stat-highlight">${extraMonths} additional active city-months</span> across the 12 cities
+        (from ${r1Active} to ${r2Active}).
+        ${extraDeaths > 0
+          ? `This expanded range produced <span class="stat-highlight">${extraDeaths.toLocaleString()} additional potential deaths</span>.`
+          : `Despite some cities becoming too hot for peak suitability, the expanded geographic range means more populations are at risk.`
+        }<br><br>
+        With the same <strong>30 resource units</strong>, your effectiveness
+        ${parseFloat(eff2) < parseFloat(eff1)
+          ? `dropped from <span class="stat-good">${eff1}%</span> to <span class="stat-highlight">${eff2}%</span>`
+          : `went from <span class="stat-good">${eff1}%</span> to <span class="stat-good">${eff2}%</span>`
+        }.
+        The same limited resources simply cannot cover the expanded threat.<br><br>
+        <strong>The core lesson:</strong> Climate change is a public health crisis. Warming expands
+        the geographic and seasonal range of disease vectors like ${v.name}, exposing more people
+        for more months of the year. The WHO projects <strong>250,000 additional deaths per year</strong>
+        from climate change between 2030 and 2050 — from malnutrition, malaria, diarrhea, and heat stress alone.
+      </div>
+    </div>
+  `;
+}
+
+// =====================================================================
+// RESIZE HANDLER
+// =====================================================================
+window.addEventListener('resize', () => {
+  if (gameState.exploreMap) gameState.exploreMap.invalidateSize();
+  if (gameState.resultsMap) gameState.resultsMap.invalidateSize();
+});
+</script>
+
+<!-- Leaflet tooltip custom styles -->
+<style>
+.leaflet-tooltip { background: #1a2744 !important; border: 1px solid #2a3a5c !important; color: #e8f0fe !important; font-family: 'Segoe UI', system-ui, sans-serif !important; font-size: 0.8rem !important; padding: 4px 8px !important; }
+.leaflet-tooltip-top::before { border-top-color: #2a3a5c !important; }
+.city-tooltip { font-weight: 600 !important; }
+</style>
+</body>
+</html>
